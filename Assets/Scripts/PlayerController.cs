@@ -12,23 +12,40 @@ public class PlayerController : MonoBehaviour
     public float maxSpeed = 3f;
     //time to reach top speed, can be set in inspector
     public float accelerationTime = 1f;
+    //time to reach zero speed from max, can be set in inspector
+    public float decelerationTime = 1f;
     //calculated acceleration value
     private float acceleration;
-    //value that will go into linear dampening
+    //calculated deceleration value
+    private float deceleration;
+    
     public float landingDetectionLength;
     public float landingDetectionWidth = 1;
     public LayerMask groundLayer;
-    public bool lastFacingRight = true;
+    public FacingDirection lastFacingDirection = FacingDirection.right;
+    
     public float apexTime = 1f;
     public float apexHeight = 2f;
     private float gravity;
     private float initialJumpVelocity;
     private bool wasJumpTriggered = false;
+    
     public float terminalVelocity = 1f;
     public float cyoteTime = 0.5f;
     private float cyoteTimer;
     
-    
+    //dash values
+    public float dashTime = 0.5f;
+    private float timeDashing;
+    public float dashSpeed = 2f;
+
+    // public enum MoveState
+    // {
+    //     idle, move, walk, jump
+    // }
+    // private MoveState currentMoveState = MoveState.idle;
+    public bool isDashing = false;
+    public bool dashTriggered = false;
     
     public enum FacingDirection
     {
@@ -43,6 +60,7 @@ public class PlayerController : MonoBehaviour
         myRB = GetComponent<Rigidbody2D>();
         //calculate the acceleration value
         acceleration = maxSpeed/accelerationTime;
+        deceleration = maxSpeed/decelerationTime;
         
         gravity = -2 * apexHeight/ Mathf.Pow(apexTime, 2);
         initialJumpVelocity = 2 * apexHeight / apexTime;
@@ -71,54 +89,62 @@ public class PlayerController : MonoBehaviour
 
     void Update()
     {
+        //JUMPING KEY
         if (IsGrounded() && Keyboard.current.spaceKey.wasPressedThisFrame)
         {
             wasJumpTriggered = true;
+        }
+        
+        //DASHING KEY
+        if (Keyboard.current.leftShiftKey.wasPressedThisFrame)
+        {
+            isDashing = true;
+            dashTriggered = true;
         }
     }
 
     private void MovementUpdate(Vector2 playerInput)
     {
+        //set the current velocity to this temporary value
         Vector2 newVelocity = myRB.linearVelocity;
-        
-        if (playerInput.x != 0)
+
+        //check if we are dashing
+        if (!isDashing)
         {
-            //acceleration
-            newVelocity += playerInput * (acceleration * Time.deltaTime);
-           
+            //Get the Walk Update code and set it to the temporary value
+            newVelocity = WalkUpdate(playerInput, newVelocity);
         }
         else
         {
+            //as soon as the dash was triggered...
+            if (dashTriggered)
+            {
+                //check the facing direction, then apply the dash in that direction
+                if (lastFacingDirection == FacingDirection.right)
+                {
+                    newVelocity.x = dashSpeed;
+                }
+                if (lastFacingDirection == FacingDirection.left)
+                {
+                    newVelocity.x = -dashSpeed;
+                }
+                //turn off the immediate dash trigger
+                dashTriggered = false;
+                
+            }
+            //dash incriments over time
+            timeDashing += Time.deltaTime;
             
-            
-        }
-
-        //normalize the speed to max speed if you go faster than it.
-        if (newVelocity.x > maxSpeed)
-        {
-            newVelocity.x = maxSpeed;
-        }
-        if (newVelocity.x < -maxSpeed)
-        {
-            newVelocity.x = -maxSpeed;
+            //once the dash timer is over
+            if (timeDashing >= dashTime)
+            {
+                //reset the timer and turn off dashing mode, so you regain control of the character
+                timeDashing = 0f;
+                isDashing = false;
+            }
         }
         
-        //apply gravity all the time
-        newVelocity.y += gravity * Time.deltaTime;
-        
-        //jump input
-        if (wasJumpTriggered)
-        {
-            //apply force to the rigidbody with the apexTime and apexHeight
-            newVelocity.y = initialJumpVelocity;
-            wasJumpTriggered = false;
-        }
-
-        if (newVelocity.y < -terminalVelocity)
-        {
-            newVelocity.y = -terminalVelocity;
-        }
-        
+        // set the velocity to the temporary value.
         myRB.linearVelocity = newVelocity;
         
     }
@@ -176,22 +202,60 @@ public class PlayerController : MonoBehaviour
     public FacingDirection GetFacingDirection()
     {
         
-        if (myRB.linearVelocity.x <= -0.05f)
+        if (myRB.linearVelocity.x < 0f)
         {
-            lastFacingRight = false;
-        } else if (myRB.linearVelocity.x >= 0.05f)
+            lastFacingDirection = FacingDirection.left;
+        } else if (myRB.linearVelocity.x > 0f)
         {
-            lastFacingRight = true;
+            lastFacingDirection = FacingDirection.right;
         }
 
-        if (lastFacingRight)
+        return lastFacingDirection;
+    }
+
+    private Vector2 WalkUpdate(Vector2 playerInput, Vector2 newVelocity)
+    {
+        if (playerInput.x != 0)
         {
-            return FacingDirection.right;
+            //acceleration
+            newVelocity.x += playerInput.x * (acceleration * Time.deltaTime);
+           
         }
         else
         {
-            return FacingDirection.left;
+            float sign = Mathf.Sign(playerInput.x);
+            newVelocity.x -= Mathf.Sign(newVelocity.x) * deceleration * Time.deltaTime;
+            if (Mathf.Abs(sign) > Mathf.Abs(newVelocity.x))
+            {
+                newVelocity.x = 0f;
+            }
         }
+
+        //normalize the speed to max speed if you go faster than it.
+        if(Mathf.Abs(newVelocity.x) > maxSpeed)
+        {
+            newVelocity.x = maxSpeed * Mathf.Sign(newVelocity.x);
+
+            //Mathf.Clamp(-maxSpeed, maxSpeed, );
+        }
+        
+        //apply gravity all the time
+        newVelocity.y += gravity * Time.deltaTime;
+        
+        //jump input
+        if (wasJumpTriggered)
+        {
+            //apply force to the rigidbody with the apexTime and apexHeight
+            newVelocity.y = initialJumpVelocity;
+            wasJumpTriggered = false;
+        }
+
+        if (newVelocity.y < -terminalVelocity)
+        {
+            newVelocity.y = -terminalVelocity;
+        }
+
+        return newVelocity;
     }
 
     

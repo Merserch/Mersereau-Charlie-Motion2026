@@ -19,33 +19,68 @@ public class PlayerController : MonoBehaviour
     //calculated deceleration value
     private float deceleration;
     
+    //distance of the box cast
     public float landingDetectionLength;
+    //square size of the box cast
     public float landingDetectionWidth = 1;
+    //custom layer mask for the ground
     public LayerMask groundLayer;
+    //enum variable for last velocity.
     public FacingDirection lastFacingDirection = FacingDirection.right;
     
+    //JUMP AND GRAVITY
+    //time to reach apex of jump
     public float apexTime = 1f;
+    //units high the jump will reach
     public float apexHeight = 2f;
+    //gravity amount
     private float gravity;
+    //calculation value
     private float initialJumpVelocity;
+    //bool for syncing the input with physics update
     private bool wasJumpTriggered = false;
     
+    //max speed for falling
     public float terminalVelocity = 1f;
+    //time you can spend off the ground jumping
     public float cyoteTime = 0.5f;
+    //incrimenting value for timer
     private float cyoteTimer;
     
-    //dash values
+    //DASH
+    //time the dash is active
     public float dashTime = 0.5f;
+    //incrimenting value for timer
     private float timeDashing;
+    //force applied to velocity when dash is trigger
     public float dashSpeed = 2f;
+    public bool isDashing = false;
+    public bool dashTriggered = false;
+    
+    
+    //WALL JUMPING
+    //multiplier for jumping off a wall, used with the default jump force
+    public float wallJumpForce = 1f;
+    //the downward velocity you can no longer wall jump at
+    public float wallJumpFallLimit = 1f;
+    bool wallJumpTriggered = false;
+    
+    //BHop
+    public float jumpMultiplier = 10f;
+    public float jumpMultMaximum = 2f;
+    private float jumpMult;
+    private float currentJumpMult;
+    
+    
 
     // public enum MoveState
     // {
     //     idle, move, walk, jump
     // }
     // private MoveState currentMoveState = MoveState.idle;
-    public bool isDashing = false;
-    public bool dashTriggered = false;
+    
+    
+    
     
     public enum FacingDirection
     {
@@ -65,6 +100,9 @@ public class PlayerController : MonoBehaviour
         gravity = -2 * apexHeight/ Mathf.Pow(apexTime, 2);
         initialJumpVelocity = 2 * apexHeight / apexTime;
         cyoteTimer = cyoteTime;
+
+        jumpMult = jumpMultiplier / 100f;
+        currentJumpMult = 1f;
     }
 
     // Update is called once per frame
@@ -89,10 +127,25 @@ public class PlayerController : MonoBehaviour
 
     void Update()
     {
+        
         //JUMPING KEY
         if (IsGrounded() && Keyboard.current.spaceKey.wasPressedThisFrame)
         {
             wasJumpTriggered = true;
+            if (currentJumpMult < jumpMultMaximum)
+            {
+                currentJumpMult += jumpMult;
+            }
+        }
+
+        if (!IsGrounded() && CanWallJump() && Keyboard.current.spaceKey.wasPressedThisFrame)
+        {
+            wallJumpTriggered = true;
+        }
+
+        if (!IsGrounded() && !CanWallJump() && Keyboard.current.spaceKey.wasPressedThisFrame)
+        {
+            currentJumpMult = 1;
         }
         
         //DASHING KEY
@@ -105,7 +158,7 @@ public class PlayerController : MonoBehaviour
 
     private void MovementUpdate(Vector2 playerInput)
     {
-        //set the current velocity to this temporary value
+        //set this temporary value to the current velocity
         Vector2 newVelocity = myRB.linearVelocity;
 
         //check if we are dashing
@@ -149,6 +202,19 @@ public class PlayerController : MonoBehaviour
         
     }
 
+    public bool CanWallJump()
+    {
+        if (myRB.linearVelocity.y > -wallJumpFallLimit)
+        {
+            return true;
+        }
+        else
+        {
+            return false;
+        }
+
+    }
+
     public bool IsWalking()
     {
         if (myRB.linearVelocity.x > -0.1f && myRB.linearVelocity.x < 0.1f)
@@ -164,14 +230,14 @@ public class PlayerController : MonoBehaviour
     {
         //get a origin point in relation to the player's position.
         Vector2 lineEnd = myRB.transform.position - new Vector3(0, 0, 0);
-        Vector2 boxSize = new Vector2(landingDetectionWidth, landingDetectionLength);
+        Vector2 boxSize = new Vector2(landingDetectionWidth, landingDetectionWidth);
         
         //Test for seeing the length of the cast
         //Debug.DrawLine(myRB.transform.position, lineEnd, Color.red);
         
         //BoxCast, from position calculation above, a box size of one, rotated zero degrees, casting down,
         //a cast length of zero (so only what is within the box), and only detecting the custom ground layer.
-        if (Physics2D.BoxCast(lineEnd, boxSize, 0f, Vector2.down, 0f, groundLayer))
+        if (Physics2D.BoxCast(lineEnd, boxSize, 0f, Vector2.down, landingDetectionLength, groundLayer))
         {
             if (cyoteTimer < cyoteTime)
             {
@@ -246,8 +312,14 @@ public class PlayerController : MonoBehaviour
         if (wasJumpTriggered)
         {
             //apply force to the rigidbody with the apexTime and apexHeight
-            newVelocity.y = initialJumpVelocity;
+            newVelocity.y = initialJumpVelocity * currentJumpMult;
             wasJumpTriggered = false;
+        }
+
+        if (wallJumpTriggered)
+        {
+            newVelocity.y = initialJumpVelocity * wallJumpForce;
+            wallJumpTriggered = false;
         }
 
         if (newVelocity.y < -terminalVelocity)

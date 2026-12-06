@@ -1754,23 +1754,27 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 86a1ce42ea3e3dd44868493ae73ec06d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  maxSpeed: 8
-  accelerationTime: 0.2
-  decelerationTime: 0.4
-  landingDetectionLength: 1.3
-  landingDetectionWidth: 0.75
+  maxSpeed: 7
+  accelerationTime: 0.1
+  decelerationTime: 0.3
+  landingDetectionLength: 0.6
+  landingDetectionWidth: 0.64
   groundLayer:
     serializedVersion: 2
     m_Bits: 8
   lastFacingDirection: 1
-  apexTime: 0.4
-  apexHeight: 3.4
-  terminalVelocity: 20
+  apexTime: 0.2
+  apexHeight: 2
+  terminalVelocity: 10
   cyoteTime: 0.5
-  dashTime: 0.5
-  dashSpeed: 14
+  dashTime: 0.2
+  dashSpeed: 10
   isDashing: 0
   dashTriggered: 0
+  wallJumpForce: 1
+  wallJumpFallLimit: 8
+  jumpMultiplier: 10
+  jumpMultMaximum: 2
 --- !u!4 &1433354315
 Transform:
   m_ObjectHideFlags: 0
